@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../data/services/chat_service.dart';
+
 import '../data/models/chat_message_model.dart';
+import '../data/services/chat_service.dart';
 
 class ChatProvider extends ChangeNotifier {
   final ChatService _chatService = ChatService();
 
+  StreamSubscription<List<ChatMessageModel>>? _messagesSubscription;
   String? _currentOrderId;
   List<ChatMessageModel> _messages = [];
 
@@ -13,7 +17,8 @@ class ChatProvider extends ChangeNotifier {
   void listenToOrder(String orderId) {
     if (_currentOrderId == orderId) return;
     _currentOrderId = orderId;
-    _chatService.getMessages(orderId).listen((msgs) {
+    _messagesSubscription?.cancel();
+    _messagesSubscription = _chatService.getMessages(orderId).listen((msgs) {
       _messages = msgs;
       notifyListeners();
     });
@@ -37,8 +42,15 @@ class ChatProvider extends ChangeNotifier {
   }
 
   void clear() {
+    _messagesSubscription?.cancel();
     _messages = [];
     _currentOrderId = null;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _messagesSubscription?.cancel();
+    super.dispose();
   }
 }

@@ -1,7 +1,7 @@
 class Validators {
   static String? email(String? value) {
     if (value == null || value.isEmpty) return 'Email is required';
-    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
     if (!emailRegex.hasMatch(value)) return 'Enter a valid email address';
     return null;
   }
@@ -11,6 +11,11 @@ class Validators {
     if (value.length < 8) return 'Password must be at least 8 characters';
     if (!value.contains(RegExp(r'[A-Z]'))) return 'Password must contain an uppercase letter';
     if (!value.contains(RegExp(r'[0-9]'))) return 'Password must contain a number';
+    return null;
+  }
+
+  static String? loginPassword(String? value) {
+    if (value == null || value.isEmpty) return 'Password is required';
     return null;
   }
 

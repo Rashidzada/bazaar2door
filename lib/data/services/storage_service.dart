@@ -1,24 +1,22 @@
-import 'dart:io';
-import 'package:firebase_storage/firebase_storage.dart';
-
 class StorageService {
-  FirebaseStorage get _storage => FirebaseStorage.instance;
+  Future<String> normalizeImageUrl(String value) async {
+    final trimmed = value.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme || !uri.isAbsolute) {
+      return trimmed;
+    }
 
-  Future<String> uploadProductImage(File file, String productId) async {
-    final ref = _storage.ref('products/$productId.jpg');
-    await ref.putFile(file);
-    return ref.getDownloadURL();
+    if (uri.host == 'images.unsplash.com') {
+      final queryParameters = Map<String, String>.from(uri.queryParameters);
+      queryParameters.putIfAbsent('auto', () => 'format');
+      queryParameters.putIfAbsent('fit', () => 'crop');
+      queryParameters.putIfAbsent('q', () => '80');
+      queryParameters.putIfAbsent('w', () => '1200');
+      return uri.replace(queryParameters: queryParameters).toString();
+    }
+
+    return trimmed;
   }
 
-  Future<String> uploadProfileImage(File file, String userId) async {
-    final ref = _storage.ref('profiles/$userId.jpg');
-    await ref.putFile(file);
-    return ref.getDownloadURL();
-  }
-
-  Future<void> deleteFile(String url) async {
-    try {
-      await _storage.refFromURL(url).delete();
-    } catch (_) {}
-  }
+  Future<void> deleteFile(String url) async {}
 }

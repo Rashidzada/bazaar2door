@@ -1,19 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../data/services/product_service.dart';
-import '../data/models/product_model.dart';
+
 import '../data/models/category_model.dart';
+import '../data/models/product_model.dart';
+import '../data/services/product_service.dart';
 
 class ProductProvider extends ChangeNotifier {
   final ProductService _service = ProductService();
 
+  StreamSubscription<List<ProductModel>>? _productsSubscription;
   List<ProductModel> _products = [];
   String _selectedCategory = 'all';
-  bool _loading = false;
+  String _searchQuery = '';
+  bool _loading = true;
   String? _error;
 
   List<ProductModel> get products => _products;
+  List<ProductModel> get filteredProducts {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _products;
+    return _products.where((product) {
+      final name = product.name.toLowerCase();
+      final category = product.category.toLowerCase();
+      final description = product.description?.toLowerCase() ?? '';
+      return name.contains(query) ||
+          category.contains(query) ||
+          description.contains(query);
+    }).toList();
+  }
   List<CategoryModel> get categories => _service.categories;
   String get selectedCategory => _selectedCategory;
+  String get searchQuery => _searchQuery;
   bool get loading => _loading;
   String? get error => _error;
 
@@ -22,23 +40,44 @@ class ProductProvider extends ChangeNotifier {
   }
 
   void _subscribe() {
-    try {
-      _service.getProducts(category: _selectedCategory == 'all' ? null : _selectedCategory)
-          .listen((list) {
+    _loading = true;
+    _error = null;
+    _productsSubscription?.cancel();
+    _productsSubscription = _service
+        .getProducts(
+          category: _selectedCategory == 'all' ? null : _selectedCategory,
+        )
+        .listen(
+      (list) {
         _products = list;
+        _loading = false;
         notifyListeners();
-      }, onError: (e) {
-        _error = e.toString();
+      },
+      onError: (Object error) {
+        _error = error.toString();
+        _loading = false;
         notifyListeners();
-      });
-    } catch (e) {
-      _error = e.toString();
-    }
+      },
+    );
   }
 
   void setCategory(String category) {
+    if (_selectedCategory == category) return;
     _selectedCategory = category;
     _subscribe();
+    notifyListeners();
+  }
+
+  void setSearchQuery(String value) {
+    final normalized = value.trimLeft();
+    if (_searchQuery == normalized) return;
+    _searchQuery = normalized;
+    notifyListeners();
+  }
+
+  void clearSearch() {
+    if (_searchQuery.isEmpty) return;
+    _searchQuery = '';
     notifyListeners();
   }
 
@@ -71,4 +110,10 @@ class ProductProvider extends ChangeNotifier {
   }
 
   Stream<List<ProductModel>> getAllProducts() => _service.getAllProducts();
+
+  @override
+  void dispose() {
+    _productsSubscription?.cancel();
+    super.dispose();
+  }
 }

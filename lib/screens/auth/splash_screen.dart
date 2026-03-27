@@ -92,7 +92,6 @@ class _SplashScreenState extends State<SplashScreen> {
                 fontSize: 32,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
-                fontFamily: 'Poppins',
               ),
             ),
             const SizedBox(height: 8),
@@ -101,7 +100,6 @@ class _SplashScreenState extends State<SplashScreen> {
               style: TextStyle(
                 fontSize: 14,
                 color: Colors.white70,
-                fontFamily: 'Poppins',
               ),
             ),
             const SizedBox(height: 60),

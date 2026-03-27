@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../data/services/auth_service.dart';
+
 import '../data/models/user_model.dart';
+import '../data/services/auth_service.dart';
 
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
 
+  StreamSubscription<UserModel?>? _authSubscription;
   UserModel? _user;
   AuthStatus _status = AuthStatus.unknown;
   String? _error;
@@ -21,21 +25,14 @@ class AuthProvider extends ChangeNotifier {
   bool get isDriver => role == 'driver';
 
   AuthProvider() {
-    try {
-      _authService.authStateChanges.listen(_onAuthChanged);
-    } catch (_) {
-      _status = AuthStatus.unauthenticated;
-    }
+    _authSubscription = _authService.authStateChanges.listen(_onAuthChanged);
   }
 
-  Future<void> _onAuthChanged(firebaseUser) async {
-    if (firebaseUser == null) {
-      _user = null;
-      _status = AuthStatus.unauthenticated;
-    } else {
-      _user = await _authService.getUserData(firebaseUser.uid);
-      _status = _user != null ? AuthStatus.authenticated : AuthStatus.unauthenticated;
-    }
+  Future<void> _onAuthChanged(UserModel? currentUser) async {
+    _user = currentUser;
+    _status = currentUser != null
+        ? AuthStatus.authenticated
+        : AuthStatus.unauthenticated;
     notifyListeners();
   }
 
@@ -44,17 +41,22 @@ class AuthProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      _user = await _authService.signIn(email, password);
+      final signedInUser = await _authService.signIn(email, password);
+      if (signedInUser == null) {
+        _error = 'Invalid email or password.';
+        _status = AuthStatus.unauthenticated;
+        return false;
+      }
+      _user = signedInUser;
       _status = AuthStatus.authenticated;
-      _loading = false;
-      notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
-      _loading = false;
       _status = AuthStatus.unauthenticated;
-      notifyListeners();
       return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
   }
 
@@ -77,14 +79,14 @@ class AuthProvider extends ChangeNotifier {
         role: role,
       );
       _status = AuthStatus.authenticated;
-      _loading = false;
-      notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
+      _status = AuthStatus.unauthenticated;
+      return false;
+    } finally {
       _loading = false;
       notifyListeners();
-      return false;
     }
   }
 
@@ -96,18 +98,29 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<bool> sendPasswordReset(String email) async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
     try {
       await _authService.sendPasswordResetEmail(email);
       return true;
     } catch (e) {
       _error = e.toString();
-      notifyListeners();
       return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
   }
 
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }

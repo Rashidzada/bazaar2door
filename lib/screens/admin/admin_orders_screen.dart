@@ -31,21 +31,40 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
       appBar: AppBar(title: Text(l.get('manageOrders'))),
       body: Column(
         children: [
-          SizedBox(
-            height: 48,
+          Container(
+            height: 60,
+            margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLight,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.divider),
+            ),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               itemCount: _filters.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => ChoiceChip(
-                label: Text(_filters[i]),
-                selected: _filter == _filters[i],
-                onSelected: (_) => setState(() => _filter = _filters[i]),
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(
-                    color: _filter == _filters[i] ? Colors.white : null),
-              ),
+              itemBuilder: (_, i) {
+                final selected = _filter == _filters[i];
+                return ChoiceChip(
+                  showCheckmark: false,
+                  side: BorderSide(
+                    color: selected ? AppColors.primary : AppColors.divider,
+                  ),
+                  backgroundColor: Colors.white,
+                  selectedColor: AppColors.primary,
+                  label: Text(
+                    _filters[i],
+                    style: TextStyle(
+                      color: selected ? Colors.white : AppColors.textDark,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _filter = _filters[i]),
+                );
+              },
             ),
           ),
           Expanded(

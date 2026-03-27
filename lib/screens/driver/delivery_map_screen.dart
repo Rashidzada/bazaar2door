@@ -1,69 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/localization/app_localizations.dart';
 
-class DeliveryMapScreen extends StatefulWidget {
+class DeliveryMapScreen extends StatelessWidget {
   const DeliveryMapScreen({super.key});
 
-  @override
-  State<DeliveryMapScreen> createState() => _DeliveryMapScreenState();
-}
-
-class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
-  GoogleMapController? _mapController;
-  Position? _currentPosition;
-  bool _loadingLocation = true;
-
-  // Default center: Karachi, Pakistan
-  static const _defaultCenter = LatLng(24.8607, 67.0011);
-
-  final Set<Marker> _markers = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _getUserLocation();
-  }
-
-  Future<void> _getUserLocation() async {
-    try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        setState(() => _loadingLocation = false);
-        return;
-      }
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          setState(() => _loadingLocation = false);
-          return;
-        }
-      }
-      final pos = await Geolocator.getCurrentPosition();
-      if (!mounted) return;
-      setState(() {
-        _currentPosition = pos;
-        _loadingLocation = false;
-        _markers.add(Marker(
-          markerId: const MarkerId('driver'),
-          position: LatLng(pos.latitude, pos.longitude),
-          infoWindow: const InfoWindow(title: 'Your Location'),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
-        ));
-      });
-      _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: LatLng(pos.latitude, pos.longitude),
-            zoom: 15,
-          ),
-        ),
-      );
-    } catch (_) {
-      setState(() => _loadingLocation = false);
+  Future<void> _openMap(String address) async {
+    final encoded = Uri.encodeComponent(address);
+    final uri = Uri.parse('https://maps.google.com/?q=$encoded');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -74,70 +22,91 @@ class _DeliveryMapScreenState extends State<DeliveryMapScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l.get('viewOnMap'))),
-      body: Stack(
-        children: [
-          GoogleMap(
-            onMapCreated: (c) => _mapController = c,
-            initialCameraPosition: CameraPosition(
-              target: _currentPosition != null
-                  ? LatLng(_currentPosition!.latitude, _currentPosition!.longitude)
-                  : _defaultCenter,
-              zoom: 14,
-            ),
-            markers: _markers,
-            myLocationEnabled: true,
-            myLocationButtonEnabled: true,
-            mapType: MapType.normal,
-          ),
-          if (_loadingLocation)
-            const Center(child: CircularProgressIndicator()),
-          if (address != null)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                  boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 8)],
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.primary, AppColors.secondary],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Delivery Address',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(address,
-                              style: const TextStyle(color: AppColors.grey)),
-                        ),
-                      ],
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.map_outlined, color: Colors.white, size: 40),
+                  SizedBox(height: 16),
+                  Text(
+                    'Cross-platform map handoff',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _getUserLocation,
-                      icon: const Icon(Icons.my_location),
-                      label: const Text('Center on My Location'),
-                    ),
-                  ],
-                ),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'This screen stays lightweight for Windows and web and opens the delivery address directly in Google Maps.',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                ],
               ),
             ),
-        ],
+            const SizedBox(height: 24),
+            Text(
+              'Delivery Address',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.location_on_outlined, color: AppColors.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      address?.trim().isNotEmpty == true
+                          ? address!
+                          : 'No delivery address was provided.',
+                      style: const TextStyle(color: AppColors.grey),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Later, this route can be replaced with a Firebase-backed live tracking screen without changing the rest of the driver flow.',
+              style: TextStyle(color: AppColors.grey),
+            ),
+            const Spacer(),
+            ElevatedButton.icon(
+              onPressed: address == null || address.trim().isEmpty
+                  ? null
+                  : () => _openMap(address),
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Open Google Maps'),
+            ),
+          ],
+        ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _mapController?.dispose();
-    super.dispose();
   }
 }

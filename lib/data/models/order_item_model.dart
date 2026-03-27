@@ -4,10 +4,10 @@ class OrderItemModel {
   final String productId;
   final int quantity;
   final double priceAtTime;
-  String? productName;
-  String? productImageUrl;
+  final String? productName;
+  final String? productImageUrl;
 
-  OrderItemModel({
+  const OrderItemModel({
     required this.id,
     required this.orderId,
     required this.productId,
@@ -24,6 +24,8 @@ class OrderItemModel {
       'product_id': productId,
       'quantity': quantity,
       'price_at_time': priceAtTime,
+      'product_name': productName,
+      'product_image_url': productImageUrl,
     };
   }
 
@@ -34,6 +36,8 @@ class OrderItemModel {
       productId: map['product_id'] as String,
       quantity: map['quantity'] as int,
       priceAtTime: (map['price_at_time'] as num).toDouble(),
+      productName: map['product_name'] as String?,
+      productImageUrl: map['product_image_url'] as String?,
     );
   }
 

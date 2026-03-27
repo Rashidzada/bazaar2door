@@ -54,5 +54,3 @@ lib/firebase_options.dart
 *.env
 secrets.dart
 
-# Claude AI project files
-.claude/

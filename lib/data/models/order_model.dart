@@ -3,6 +3,7 @@ import 'order_item_model.dart';
 class OrderModel {
   final String id;
   final String userId;
+  final String? driverUid;
   final double totalPrice;
   final String status;
   final String deliveryAddress;
@@ -16,6 +17,7 @@ class OrderModel {
   OrderModel({
     required this.id,
     required this.userId,
+    this.driverUid,
     required this.totalPrice,
     this.status = 'Processing',
     required this.deliveryAddress,
@@ -31,6 +33,7 @@ class OrderModel {
     return {
       'id': id,
       'user_id': userId,
+      'driver_uid': driverUid,
       'total_price': totalPrice,
       'status': status,
       'delivery_address': deliveryAddress,
@@ -44,6 +47,7 @@ class OrderModel {
     return OrderModel(
       id: map['id'] as String,
       userId: map['user_id'] as String,
+      driverUid: map['driver_uid'] as String?,
       totalPrice: (map['total_price'] as num).toDouble(),
       status: map['status'] as String? ?? 'Processing',
       deliveryAddress: map['delivery_address'] as String? ?? '',
@@ -57,6 +61,7 @@ class OrderModel {
     return {
       'id': id,
       'userId': userId,
+      'driverUid': driverUid,
       'totalPrice': totalPrice,
       'status': status,
       'deliveryAddress': deliveryAddress,
@@ -71,6 +76,7 @@ class OrderModel {
     return OrderModel(
       id: docId,
       userId: map['userId'] as String? ?? '',
+      driverUid: map['driverUid'] as String?,
       totalPrice: (map['totalPrice'] as num? ?? 0).toDouble(),
       status: map['status'] as String? ?? 'Processing',
       deliveryAddress: map['deliveryAddress'] as String? ?? '',
@@ -84,6 +90,7 @@ class OrderModel {
   }
 
   OrderModel copyWith({
+    String? driverUid,
     String? status,
     DateTime? updatedAt,
     bool? synced,
@@ -94,6 +101,7 @@ class OrderModel {
     return OrderModel(
       id: id,
       userId: userId,
+      driverUid: driverUid ?? this.driverUid,
       totalPrice: totalPrice,
       status: status ?? this.status,
       deliveryAddress: deliveryAddress,

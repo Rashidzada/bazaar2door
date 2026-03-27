@@ -1,38 +1,23 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/user_model.dart';
+import 'local_data_store.dart';
 
 class UserService {
-  CollectionReference<Map<String, dynamic>> get _col =>
-      FirebaseFirestore.instance.collection('users');
+  final LocalDataStore _store = LocalDataStore.instance;
 
-  Future<void> createUser(UserModel user) =>
-      _col.doc(user.id).set(user.toFirestore());
+  Future<void> createUser(UserModel user) => _store.upsertUser(user);
 
-  Future<UserModel?> getUser(String uid) async {
-    final doc = await _col.doc(uid).get();
-    if (!doc.exists) return null;
-    return UserModel.fromFirestore(doc.data()!, doc.id);
-  }
+  Future<UserModel?> getUser(String uid) => _store.getUser(uid);
 
   Future<void> updateUser(String uid, Map<String, dynamic> data) =>
-      _col.doc(uid).update(data);
+      _store.updateUser(uid, data);
 
   Future<void> updateFcmToken(String uid, String token) =>
-      _col.doc(uid).update({'fcmToken': token});
+      _store.updateFcmToken(uid, token);
 
-  Stream<List<UserModel>> getUsers() {
-    return _col.snapshots().map((snap) =>
-        snap.docs.map((d) => UserModel.fromFirestore(d.data(), d.id)).toList());
-  }
+  Stream<List<UserModel>> getUsers() => _store.watchUsers();
 
-  Stream<List<UserModel>> getDrivers() {
-    return _col
-        .where('role', isEqualTo: 'driver')
-        .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => UserModel.fromFirestore(d.data(), d.id)).toList());
-  }
+  Stream<List<UserModel>> getDrivers() => _store.watchDrivers();
 
   Future<void> updateRole(String uid, String role) =>
-      _col.doc(uid).update({'role': role});
+      _store.updateRole(uid, role);
 }

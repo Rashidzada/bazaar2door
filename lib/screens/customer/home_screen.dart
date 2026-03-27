@@ -1,7 +1,8 @@
+import 'package:badges/badges.dart' as badges;
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:badges/badges.dart' as badges;
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_routes.dart';
 import '../../core/localization/app_localizations.dart';
@@ -10,8 +11,29 @@ import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/product_provider.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final TextEditingController _searchCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl = TextEditingController(
+      text: context.read<ProductProvider>().searchQuery,
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,22 +41,29 @@ class HomeScreen extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final cart = context.watch<CartProvider>();
     final products = context.watch<ProductProvider>();
+    final visibleProducts = products.filteredProducts;
 
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.get('appName'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            Text(auth.user?.name ?? '',
-                style: const TextStyle(fontSize: 12, color: AppColors.grey)),
+            Text(
+              l.get('appName'),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              auth.user?.name ?? '',
+              style: const TextStyle(fontSize: 12, color: AppColors.grey),
+            ),
           ],
         ),
         actions: [
           badges.Badge(
-            badgeContent: Text('${cart.itemCount}',
-                style: const TextStyle(color: Colors.white, fontSize: 10)),
+            badgeContent: Text(
+              '${cart.itemCount}',
+              style: const TextStyle(color: Colors.white, fontSize: 10),
+            ),
             showBadge: cart.itemCount > 0,
             child: IconButton(
               icon: const Icon(Icons.shopping_cart_outlined),
@@ -46,30 +75,27 @@ class HomeScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Search bar
           Padding(
             padding: const EdgeInsets.all(16),
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.search, color: AppColors.grey),
-                    const SizedBox(width: 8),
-                    Text(l.get('searchHint'),
-                        style: const TextStyle(color: AppColors.grey)),
-                  ],
-                ),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: products.setSearchQuery,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search, color: AppColors.grey),
+                hintText: l.get('searchHint'),
+                suffixIcon: products.searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close, color: AppColors.grey),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          products.clearSearch();
+                        },
+                      ),
               ),
             ),
           ),
-          // Categories
           SizedBox(
             height: 44,
             child: ListView.separated(
@@ -81,39 +107,91 @@ class HomeScreen extends StatelessWidget {
                 final cat = products.categories[i];
                 final selected = products.selectedCategory == cat.id;
                 return ChoiceChip(
+                  showCheckmark: false,
                   label: Text(cat.name),
                   avatar: Icon(cat.icon, size: 16),
                   selected: selected,
                   onSelected: (_) => products.setCategory(cat.id),
                   selectedColor: AppColors.primary,
-                  labelStyle: TextStyle(color: selected ? Colors.white : null),
+                  labelStyle: TextStyle(
+                    color: selected ? Colors.white : AppColors.textDark,
+                    fontWeight: FontWeight.w700,
+                  ),
                 );
               },
             ),
           ),
           const SizedBox(height: 12),
-          // Products grid
           Expanded(
             child: products.loading
                 ? const Center(child: CircularProgressIndicator())
-                : products.products.isEmpty
-                    ? Center(child: Text(l.get('allProducts')))
+                : visibleProducts.isEmpty
+                    ? _EmptySearchState(
+                        hasQuery: products.searchQuery.isNotEmpty,
+                        query: products.searchQuery,
+                      )
                     : GridView.builder(
                         padding: const EdgeInsets.all(16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           childAspectRatio: 0.75,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                         ),
-                        itemCount: products.products.length,
+                        itemCount: visibleProducts.length,
                         itemBuilder: (_, i) =>
-                            _ProductCard(product: products.products[i]),
+                            _ProductCard(product: visibleProducts[i]),
                       ),
           ),
         ],
       ),
-      bottomNavigationBar: _BottomNav(currentIndex: 0),
+      bottomNavigationBar: const _BottomNav(currentIndex: 0),
+    );
+  }
+}
+
+class _EmptySearchState extends StatelessWidget {
+  final bool hasQuery;
+  final String query;
+
+  const _EmptySearchState({
+    required this.hasQuery,
+    required this.query,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.search_off_outlined,
+              size: 56,
+              color: AppColors.grey,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              hasQuery ? 'No products found' : 'No products available',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasQuery
+                  ? 'No products matched "$query".'
+                  : 'Products will appear here when available.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.grey),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -129,8 +207,8 @@ class _ProductCard extends StatelessWidget {
     final qty = cart.quantityOf(product.id);
 
     return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, AppRoutes.productDetail,
-          arguments: product),
+      onTap: () =>
+          Navigator.pushNamed(context, AppRoutes.productDetail, arguments: product),
       child: Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,7 +229,12 @@ class _ProductCard extends StatelessWidget {
                     : Container(
                         color: AppColors.surfaceLight,
                         child: const Center(
-                            child: Icon(Icons.shopping_bag, size: 40, color: AppColors.grey)),
+                          child: Icon(
+                            Icons.shopping_bag,
+                            size: 40,
+                            color: AppColors.grey,
+                          ),
+                        ),
                       ),
               ),
             ),
@@ -160,31 +243,53 @@ class _ProductCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  Text('PKR ${product.price.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                          color: AppColors.primary, fontWeight: FontWeight.w700)),
+                  Text(
+                    product.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    'PKR ${product.price.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   qty > 0
                       ? Row(
                           children: [
                             InkWell(
-                              onTap: () =>
-                                  context.read<CartProvider>().decreaseQuantity(product.id),
-                              child: const Icon(Icons.remove_circle_outline, color: AppColors.primary),
+                              onTap: () => context
+                                  .read<CartProvider>()
+                                  .decreaseQuantity(product.id),
+                              child: const Icon(
+                                Icons.remove_circle_outline,
+                                color: AppColors.primary,
+                              ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              child: Text('$qty',
-                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(
+                                '$qty',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                             InkWell(
-                              onTap: () =>
-                                  context.read<CartProvider>().addProduct(product),
-                              child: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+                              onTap: () => context
+                                  .read<CartProvider>()
+                                  .addProduct(product),
+                              child: const Icon(
+                                Icons.add_circle_outline,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ],
                         )
@@ -198,7 +303,10 @@ class _ProductCard extends StatelessWidget {
                               padding: EdgeInsets.zero,
                               minimumSize: Size.zero,
                             ),
-                            child: const Text('Add', style: TextStyle(fontSize: 12)),
+                            child: const Text(
+                              'Add',
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                         ),
                 ],
@@ -224,7 +332,9 @@ class _BottomNav extends StatelessWidget {
       onTap: (i) {
         switch (i) {
           case 0:
-            if (currentIndex != 0) Navigator.pushReplacementNamed(context, AppRoutes.home);
+            if (currentIndex != 0) {
+              Navigator.pushReplacementNamed(context, AppRoutes.home);
+            }
             break;
           case 1:
             Navigator.pushNamed(context, AppRoutes.cartScreen);
@@ -238,10 +348,22 @@ class _BottomNav extends StatelessWidget {
         }
       },
       items: [
-        BottomNavigationBarItem(icon: const Icon(Icons.home_outlined), label: l.get('home')),
-        BottomNavigationBarItem(icon: const Icon(Icons.shopping_cart_outlined), label: l.get('cart')),
-        BottomNavigationBarItem(icon: const Icon(Icons.receipt_long_outlined), label: l.get('orders')),
-        BottomNavigationBarItem(icon: const Icon(Icons.person_outlined), label: l.get('profile')),
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.home_outlined),
+          label: l.get('home'),
+        ),
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.shopping_cart_outlined),
+          label: l.get('cart'),
+        ),
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: l.get('orders'),
+        ),
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.person_outlined),
+          label: l.get('profile'),
+        ),
       ],
     );
   }

@@ -30,6 +30,8 @@ class ChatMessageModel {
   }
 
   factory ChatMessageModel.fromMap(String key, Map<dynamic, dynamic> map) {
+    final rawTimestamp = map['timestamp'];
+    final rawIsRead = map['isRead'];
     return ChatMessageModel(
       id: key,
       orderId: map['orderId'] as String? ?? '',
@@ -37,9 +39,17 @@ class ChatMessageModel {
       senderRole: map['senderRole'] as String? ?? 'customer',
       message: map['message'] as String? ?? '',
       timestamp: DateTime.fromMillisecondsSinceEpoch(
-        (map['timestamp'] as int?) ?? 0,
+        rawTimestamp is int
+            ? rawTimestamp
+            : rawTimestamp is num
+                ? rawTimestamp.toInt()
+                : int.tryParse(rawTimestamp?.toString() ?? '') ?? 0,
       ),
-      isRead: map['isRead'] as bool? ?? false,
+      isRead: rawIsRead is bool
+          ? rawIsRead
+          : rawIsRead is num
+              ? rawIsRead != 0
+              : false,
     );
   }
 }
